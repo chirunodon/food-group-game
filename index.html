@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>6つの基礎食品群ゲーム</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      background-color: #dfffee;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      background-color: #a1d8b0;
+      color: white;
+      padding: 10px;
+      margin: 0;
+    }
+    #startBtn, #muteBtn {
+      margin: 10px 5px;
+      padding: 8px 15px;
+      font-size: 16px;
+      border: none;
+      border-radius: 5px;
+      background-color: #7bbf7b;
+      color: white;
+    }
+    .foods, .baskets {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 15px;
+    }
+    .food {
+      padding: 10px;
+      background: #f0f0f0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      width: 110px;
+      font-size: 16px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      position: relative;
+      z-index: 1;
+    }
+    .basket {
+      padding: 40px 10px 10px;
+      border: 2px dashed #999;
+      width: 110px;
+      height: 140px;
+      position: relative;
+      background-image: url('https://illustrain.com/wp-content/uploads/2013/12/illustrain01-kago.png');
+      background-repeat: no-repeat;
+      background-position: center bottom;
+      background-size: 60px 60px;
+      border-radius: 8px;
+      font-weight: bold;
+    }
+    .correct {
+      background-color: #c8f7c5 !important;
+      border-color: #4caf50 !important;
+    }
+    .incorrect {
+      background-color: #f7c5c5 !important;
+      border-color: #f44336 !important;
+    }
+    #feedback {
+      margin-top: 10px;
+      height: 30px;
+      font-weight: bold;
+      color: red;
+    }
+    #result {
+      margin-top: 10px;
+      white-space: pre-line;
+      padding: 0 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🧺 食品を分類しよう！</h1>
+  <button id="startBtn">🎮 ゲームを開始</button>
+  <button id="muteBtn">🔈 ミュート</button>
+  <div>
+    ⏱️ 残り時間: <span id="timer">60</span>秒　
+    🎯 スコア: <span id="score">0</span>
+  </div>
+
+  <div class="foods" id="foodContainer"></div>
+
+  <div class="baskets">
+    <div class="basket" data-group="1">第1群</div>
+    <div class="basket" data-group="2">第2群</div>
+    <div class="basket" data-group="3">第3群</div>
+    <div class="basket" data-group="4">第4群</div>
+    <div class="basket" data-group="5">第5群</div>
+    <div class="basket" data-group="6">第6群</div>
+  </div>
+
+  <div id="feedback"></div>
+  <div id="result"></div>
+
+  <audio id="soundWrong" src="https://www.orangefreesounds.com/wp-content/uploads/2014/08/Wrong-answer-sound-effect.mp3"></audio>
+
+  <script>
+    const items = [
+      { name: '🥚 たまご', group: '1' },
+      { name: '🐟 魚', group: '1' },
+      { name: '🧈 豆腐', group: '1' },
+      { name: '🌿 わかめ', group: '2' },
+      { name: '🥛 牛乳', group: '2' },
+      { name: '🐟 煮干し', group: '2' },
+      { name: '🎃 かぼちゃ', group: '3' },
+      { name: '🥕 にんじん', group: '3' },
+      { name: '🥬 ほうれん草', group: '3' },
+      { name: '🥬 キャベツ', group: '4' },
+      { name: '🍆 ナス', group: '4' },
+      { name: '🍌 バナナ', group: '4' },
+      { name: '🍚 ごはん', group: '5' },
+      { name: '🍞 パン', group: '5' },
+      { name: '🍠 さつまいも', group: '5' },
+      { name: '🧈 バター', group: '6' },
+      { name: '🥗 ドレッシング', group: '6' },
+      { name: '🌰 ごま', group: '6' },
+    ];
+
+    let score = 0, timeLeft = 60, timer, gameStarted = false;
+    let isMuted = false;
+    const scoreDisplay = document.getElementById('score');
+    const timerDisplay = document.getElementById('timer');
+    const feedback = document.getElementById('feedback');
+    const result = document.getElementById('result');
+    const foodContainer = document.getElementById('foodContainer');
+    const startBtn = document.getElementById('startBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const soundWrong = document.getElementById('soundWrong');
+    const baskets = document.querySelectorAll('.basket');
+    const mistakes = [];
+
+    function shuffle(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    function renderFoods() {
+      foodContainer.innerHTML = '';
+      const shuffled = [...items];
+      shuffle(shuffled);
+      shuffled.forEach(it => {
+        const div = document.createElement('div');
+        div.className = 'food';
+        div.textContent = it.name;
+        div.dataset.group = it.group;
+        div.dataset.name = it.name;
+        foodContainer.appendChild(div);
+
+        div.setAttribute('draggable', true);
+        div.addEventListener('dragstart', e => {
+          e.dataTransfer.setData('group', div.dataset.group);
+          e.dataTransfer.setData('name', div.dataset.name);
+          div.classList.add('dragging');
+        });
+        div.addEventListener('dragend', () => div.classList.remove('dragging'));
+
+        let offsetX = 0, offsetY = 0;
+        div.addEventListener('touchstart', e => {
+          const touch = e.touches[0];
+          offsetX = touch.clientX - div.getBoundingClientRect().left;
+          offsetY = touch.clientY - div.getBoundingClientRect().top;
+          div.style.position = 'fixed';
+          div.style.zIndex = 999;
+        });
+
+        div.addEventListener('touchmove', e => {
+          const touch = e.touches[0];
+          div.style.left = (touch.clientX - offsetX) + 'px';
+          div.style.top = (touch.clientY - offsetY) + 'px';
+        });
+
+        div.addEventListener('touchend', e => {
+          div.style.position = '';
+          div.style.zIndex = '';
+          div.style.left = '';
+          div.style.top = '';
+          const touch = e.changedTouches[0];
+          const target = document.elementFromPoint(touch.clientX, touch.clientY);
+          if (target && target.classList.contains('basket')) {
+            handleDrop(target, div.dataset.group, div.dataset.name, div);
+          }
+        });
+      });
+    }
+
+    function enableDrop() {
+      baskets.forEach(basket => {
+        basket.addEventListener('dragover', e => e.preventDefault());
+        basket.addEventListener('drop', e => {
+          e.preventDefault();
+          const group = e.dataTransfer.getData('group');
+          const name = e.dataTransfer.getData('name');
+          const dragged = document.querySelector('.dragging');
+          handleDrop(basket, group, name, dragged);
+        });
+      });
+    }
+
+    function handleDrop(basket, group, name, element) {
+      if (basket.dataset.group === group) {
+        basket.classList.add('correct');
+        score++;
+        element.remove();
+      } else {
+        basket.classList.add('incorrect');
+        score--;
+        if (!isMuted) soundWrong.play();
+        mistakes.push({ name, correctGroup: group });
+      }
+      scoreDisplay.textContent = score;
+      feedback.textContent = (basket.dataset.group === group) ? '✅ 正解！' : '❌ 間違い！';
+
+      if (foodContainer.children.length === 1) {
+        clearInterval(timer);
+        endGame();
+      }
+
+      setTimeout(() => {
+        basket.classList.remove('correct', 'incorrect');
+        feedback.textContent = '';
+      }, 1000);
+    }
+
+    startBtn.onclick = () => {
+      if (gameStarted) return;
+      gameStarted = true;
+      score = 0;
+      timeLeft = 60;
+      mistakes.length = 0;
+      scoreDisplay.textContent = score;
+      timerDisplay.textContent = timeLeft;
+      result.textContent = '';
+      startBtn.style.display = 'none';
+      renderFoods();
+      enableDrop();
+
+      timer = setInterval(() => {
+        timeLeft--;
+        timerDisplay.textContent = timeLeft;
+        if (timeLeft <= 0) {
+          clearInterval(timer);
+          endGame();
+        }
+      }, 1000);
+    };
+
+    muteBtn.onclick = () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? '🔇 ミュート解除' : '🔈 ミュート';
+    };
+
+    function endGame() {
+      gameStarted = false;
+      let msg = `⏰ 終了！あなたのスコアは ${score} 点です。\n`;
+      if (mistakes.length) {
+        msg += '\n間違えた食品：\n';
+        mistakes.forEach(m => {
+          msg += `${m.name} → 第${m.correctGroup}群\n`;
+        });
+      }
+      result.textContent = msg;
+      startBtn.style.display = 'inline-block';
+    }
+  </script>
+</body>
+</html>
